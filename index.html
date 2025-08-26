@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gr3njaNews</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 0; background-color: #f8f9fa; color: #333; } /* 白背景 */
+    header { display: flex; align-items: center; background: #333; color: white; padding: 15px; position: sticky; top: 0; z-index: 100; } /* 黒ヘッダー、固定 */
+    #site-name { flex: 1; margin: 0; }
+    #search-container { flex: 2; text-align: center; }
+    #search { padding: 8px; width: 300px; font-size: 16px; border: none; background: #f8f9fa; color: #333; } /* 白、角張った */
+    #tag-select { padding: 8px; font-size: 16px; border: none; margin-left: 10px; background: #6C757D; color: white; } /* グレー、角張った */
+    #articles { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; padding: 20px; min-height: 100vh; } /* 画面全体、スクロール可能 */
+    .article-card { 
+      border: 1px solid #6C757D; 
+      padding: 15px; 
+      text-align: center; 
+      cursor: pointer; 
+      background: white; 
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      height: 400px; /* 固定高さを設定 */
+      display: flex;
+      flex-direction: column;
+      overflow: hidden; /* はみ出し部分を隠す */
+    }
+    .article-card img { 
+      width: 100%; 
+      height: 180px; /* 画像の高さを固定 */
+      object-fit: cover; /* 画像を適切にトリミング */
+      flex-shrink: 0; /* 画像のサイズを固定 */
+    }
+    .article-card h3 { 
+      margin: 10px 0 5px; 
+      color: #333; 
+      font-size: 16px;
+      line-height: 1.4;
+      height: 44px; /* タイトルの高さを制限 */
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2; /* 2行まで表示 */
+      -webkit-box-orient: vertical;
+    }
+    .article-card .summary { 
+      font-size: 14px; 
+      color: #6C757D; 
+      margin: 5px 0; 
+      flex-grow: 1; /* 残りスペースを使用 */
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 3; /* 3行まで表示 */
+      -webkit-box-orient: vertical;
+    }
+    .article-card .author-info { 
+      margin-top: auto; /* 下に配置 */
+      font-size: 12px;
+      color: #666;
+      padding-top: 10px;
+      border-top: 1px solid #eee;
+    }
+    #detail-modal { 
+      display: none; 
+      position: fixed; 
+      top: 0; 
+      left: 0; 
+      width: 100%; 
+      height: 100%; 
+      background: rgba(0,0,0,0.5); 
+      justify-content: center; 
+      align-items: center; 
+      z-index: 200;
+    }
+    #detail-content { 
+      background: white; 
+      padding: 0;
+      max-width: 800px; 
+      width: 90%; 
+      max-height: 90vh; /* 画面の90%の高さに制限 */
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden; /* 全体のはみ出しを防ぐ */
+    }
+    #detail-header {
+      padding: 20px 30px 10px;
+      border-bottom: 1px solid #eee;
+      flex-shrink: 0; /* ヘッダー部分は固定 */
+    }
+    #close-modal { 
+      float: right; 
+      cursor: pointer; 
+      font-size: 24px; 
+      color: #333;
+      line-height: 1;
+    }
+    #detail-body {
+      padding: 20px 30px;
+      overflow-y: auto; /* 縦スクロール可能 */
+      flex-grow: 1; /* 残りスペースを使用 */
+    }
+    #detail-thumbnail {
+      width: 100%;
+      max-height: 300px;
+      object-fit: cover;
+      margin-bottom: 20px;
+    }
+    #detail-content-text {
+      line-height: 1.6;
+      margin-bottom: 20px;
+      white-space: pre-line; /* 改行を保持 */
+    }
+    .detail-meta {
+      background: #f8f9fa;
+      padding: 15px;
+      margin-top: 20px;
+      border-radius: 5px;
+    }
+    .detail-meta p {
+      margin: 5px 0;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 id="site-name">Gr3njaNews</h1>
+    <div id="search-container">
+      <input type="text" id="search" placeholder="タグで検索 (Enterで絞り込み)">
+      <select id="tag-select">
+        <option value="">選択無し</option>
+        <option value="Hack">Hack</option>
+        <option value="Gr3news">Gr3news</option>
+        <option value="UserNews">UserNews</option>
+      </select>
+    </div>
+  </header>
+  <div id="articles"></div>
+  <div id="detail-modal">
+    <div id="detail-content">
+      <div id="detail-header">
+        <span id="close-modal">×</span>
+        <h2 id="detail-title"></h2>
+      </div>
+      <div id="detail-body">
+        <img id="detail-thumbnail" src="" alt="サムネイル">
+        <div id="detail-content-text"></div>
+        <div class="detail-meta">
+          <p>作者: <span id="detail-author"></span></p>
+          <p>投稿日: <span id="detail-date"></span></p>
+          <p>タグ: <span id="detail-tags"></span></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let allArticles = [];
+
+    // JSONデータを読み込み
+    fetch('date.json')
+      .then(response => response.json())
+      .then(data => {
+        allArticles = data;
+        displayArticles(allArticles);
+      })
+      .catch(error => console.error('Error loading articles:', error));
+
+    // 記事一覧を表示
+    function displayArticles(articles) {
+      const container = document.getElementById('articles');
+      container.innerHTML = '';
+      articles.forEach(article => {
+        const summary = article.summary || article.content.substring(0, 50) + (article.content.length > 50 ? '...' : '');
+        const card = document.createElement('div');
+        card.className = 'article-card';
+        card.innerHTML = `
+          <img src="${article.thumbnail}" alt="サムネイル" onerror="this.src='https://via.placeholder.com/300x180/CCCCCC/FFFFFF?text=No+Image'">
+          <h3>${article.title}</h3>
+          <p class="summary">${summary}</p>
+          <div class="author-info">作者: ${article.author}</div>
+        `;
+        card.addEventListener('click', () => showDetail(article));
+        container.appendChild(card);
+      });
+    }
+
+    // 詳細表示 (モーダルで別ページ風に)
+    function showDetail(article) {
+      document.getElementById('detail-title').textContent = article.title;
+      document.getElementById('detail-thumbnail').src = article.thumbnail;
+      document.getElementById('detail-content-text').textContent = article.content;
+      document.getElementById('detail-author').textContent = article.author;
+      document.getElementById('detail-date').textContent = article.date;
+      document.getElementById('detail-tags').textContent = article.tags.join(', ');
+      document.getElementById('detail-modal').style.display = 'flex';
+      
+      // モーダルを開いた時にスクロール位置をリセット
+      document.getElementById('detail-body').scrollTop = 0;
+    }
+
+    // モーダル閉じる
+    document.getElementById('close-modal').addEventListener('click', () => {
+      document.getElementById('detail-modal').style.display = 'none';
+    });
+
+    // モーダル背景クリックで閉じる
+    document.getElementById('detail-modal').addEventListener('click', (e) => {
+      if (e.target === document.getElementById('detail-modal')) {
+        document.getElementById('detail-modal').style.display = 'none';
+      }
+    });
+
+    // 検索機能 (Enterでタグ絞り込み)
+    document.getElementById('search').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        filterArticles();
+      }
+    });
+
+    // セレクト変更で絞り込み
+    document.getElementById('tag-select').addEventListener('change', () => {
+      filterArticles();
+    });
+
+    // フィルタ関数 (検索とセレクトの組み合わせ)
+    function filterArticles() {
+      const searchTag = document.getElementById('search').value.trim().toLowerCase();
+      const selectTag = document.getElementById('tag-select').value.toLowerCase();
+
+      let filtered = allArticles;
+
+      if (searchTag !== '') {
+        filtered = filtered.filter(article => 
+          article.tags.some(t => t.toLowerCase() === searchTag)
+        );
+      }
+
+      if (selectTag !== '') {
+        filtered = filtered.filter(article => 
+          article.tags.some(t => t.toLowerCase() === selectTag)
+        );
+      }
+
+      displayArticles(filtered);
+    }
+  </script>
+</body>
+</html>
